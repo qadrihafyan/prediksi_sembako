@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Prediksi Penjualan Sembako</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --green:#1A6B3C;
+    --green-light:#2E8B57;
+    --green-pale:#E8F5EE;
+    --gold:#D4A017;
+    --bg:#F4F6F4;
+    --card:#FFFFFF;
+    --ink:#1C2B1E;
+    --ink-soft:#5A6B5C;
+    --line:#DDE5DD;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);}
+  header{background:var(--green);color:#fff;padding:22px 24px;display:flex;align-items:center;gap:14px;}
+  header .icon{font-size:28px;}
+  header h1{font-size:20px;font-weight:600;}
+  header p{font-size:12px;color:#A8D5B8;margin-top:2px;}
+  main{max-width:900px;margin:0 auto;padding:24px 16px 60px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px;}
+  .card h2{font-size:14px;font-weight:600;color:var(--green);margin-bottom:16px;text-transform:uppercase;letter-spacing:.4px;}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+  .field label{font-size:12.5px;color:var(--ink-soft);}
+  .field input,.field select{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px;background:#fff;}
+  .field input:focus,.field select:focus{outline:none;border-color:var(--green-light);}
+  .field .hint{font-size:11px;color:var(--ink-soft);}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .tab{padding:7px 16px;border-radius:8px;border:1px solid var(--line);font-size:13px;cursor:pointer;background:#fff;}
+  .tab.active{background:var(--green);color:#fff;border-color:var(--green);}
+  #panelRange{display:none;}
+  btn-submit,.btn{width:100%;background:var(--green);color:#fff;border:none;border-radius:9px;padding:12px;font-size:14.5px;font-weight:600;cursor:pointer;margin-top:4px;}
+  .btn:hover{background:var(--green-light);}
+  .btn:disabled{background:#9AB09C;cursor:not-allowed;}
+
+  /* hasil */
+  #hasilBox{display:none;}
+  .hasil-utama{background:linear-gradient(135deg,var(--green),var(--green-light));color:#fff;border-radius:12px;padding:22px;text-align:center;margin-bottom:16px;}
+  .hasil-utama .lbl{font-size:12px;color:#A8D5B8;text-transform:uppercase;letter-spacing:.4px;}
+  .hasil-utama .val{font-size:38px;font-weight:700;color:#fff;margin:6px 0 2px;}
+  .hasil-utama .sub{font-size:13px;color:#C8E6D0;}
+  .catatan-list{list-style:none;padding:0;}
+  .catatan-list li{font-size:13px;color:var(--ink-soft);padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;}
+  .catatan-list li::before{content:"📌";}
+  .badge-r2{display:inline-block;background:var(--green-pale);color:var(--green);border-radius:20px;padding:3px 10px;font-size:12px;font-weight:600;}
+
+  /* grafik */
+  .chart-wrap{position:relative;height:260px;}
+  .error-box{background:#FEF2F2;border:1px solid #FCA5A5;color:#B91C1C;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:12px;display:none;}
+
+  @media(max-width:580px){.grid2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="icon">🛒</div>
+  <div>
+    <h1>Sistem Prediksi Penjualan Sembako</h1>
+    <p>Berbasis Machine Learning (Linear Regression) — untuk UMKM Kelontong</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- Grafik historis -->
+  <div class="card">
+    <h2>📊 Data Historis Penjualan (2019–2023)</h2>
+    <div class="chart-wrap"><canvas id="chartHistoris"></canvas></div>
+  </div>
+
+  <!-- Form prediksi -->
+  <div class="card">
+    <h2>🔮 Prediksi Penjualan</h2>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('single')">Satu Bulan</button>
+      <button class="tab" onclick="switchTab('range')">Beberapa Bulan</button>
+    </div>
+
+    <div class="error-box" id="errBox"></div>
+
+    <!-- Panel single -->
+    <div id="panelSingle">
+      <div class="grid2">
+        <div class="field">
+          <label>Tahun</label>
+          <input type="number" id="tahun" value="2024" min="2019" max="2030"/>
+        </div>
+        <div class="field">
+          <label>Bulan</label>
+          <select id="bulan">
+            <option value="1">Januari</option><option value="2">Februari</option>
+            <option value="3">Maret</option><option value="4">April</option>
+            <option value="5">Mei</option><option value="6">Juni</option>
+            <option value="7">Juli</option><option value="8">Agustus</option>
+            <option value="9">September</option><option value="10">Oktober</option>
+            <option value="11">November</option><option value="12">Desember</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Harga Rata-rata Sembako (Rp ribu/kg)</label>
+          <input type="number" id="harga" value="14.5" step="0.1" min="5" max="50"/>
+          <span class="hint">Contoh: 14.5 artinya Rp 14.500/kg rata-rata</span>
+        </div>
+        <div class="field">
+          <label>Jumlah Jenis Produk</label>
+          <input type="number" id="produk" value="45" min="1" max="200"/>
+          <span class="hint">Jumlah jenis produk yang dijual bulan ini</span>
+        </div>
+      </div>
+      <button class="btn" id="btnSingle" onclick="predictSingle()">Prediksi Penjualan</button>
+    </div>
+
+    <!-- Panel range -->
+    <div id="panelRange">
+      <div class="grid2">
+        <div class="field">
+          <label>Tahun Mulai</label>
+          <input type="number" id="tahunMulai" value="2024" min="2019" max="2030"/>
+        </div>
+        <div class="field">
+          <label>Bulan Mulai</label>
+          <select id="bulanMulai">
+            <option value="1">Januari</option><option value="2">Februari</option>
+            <option value="3">Maret</option><option value="4">April</option>
+            <option value="5">Mei</option><option value="6">Juni</option>
+            <option value="7">Juli</option><option value="8">Agustus</option>
+            <option value="9">September</option><option value="10">Oktober</option>
+            <option value="11">November</option><option value="12">Desember</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Jumlah Bulan ke Depan</label>
+          <input type="number" id="jmlBulan" value="6" min="1" max="24"/>
+        </div>
+        <div class="field">
+          <label>Harga Rata-rata (Rp ribu/kg)</label>
+          <input type="number" id="hargaRange" value="14.5" step="0.1"/>
+        </div>
+        <div class="field">
+          <label>Jumlah Jenis Produk</label>
+          <input type="number" id="produkRange" value="45"/>
+        </div>
+      </div>
+      <button class="btn" id="btnRange" onclick="predictRange()">Prediksi Beberapa Bulan</button>
+    </div>
+  </div>
+
+  <!-- Hasil prediksi satu bulan -->
+  <div id="hasilBox">
+    <div class="hasil-utama">
+      <div class="lbl">Prediksi Penjualan</div>
+      <div class="val" id="hasilVal">-</div>
+      <div class="sub" id="hasilPeriode">-</div>
+      <div style="margin-top:10px"><span class="badge-r2" id="hasilR2"></span></div>
+    </div>
+    <div class="card" id="catatanCard" style="display:none">
+      <h2>📌 Catatan Musiman</h2>
+      <ul class="catatan-list" id="catatanList"></ul>
+    </div>
+  </div>
+
+  <!-- Grafik prediksi range -->
+  <div class="card" id="chartRangeCard" style="display:none">
+    <h2>📈 Grafik Prediksi Penjualan</h2>
+    <div class="chart-wrap"><canvas id="chartRange"></canvas></div>
+  </div>
+
+</main>
+
+<script>
+  const API_BASE = "http://localhost:8001/api"; // ganti ke URL production saat deploy
+
+  let chartHistoris = null;
+  let chartRange = null;
+
+  // ===================== TAB =====================
+  function switchTab(tab){
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    event.target.classList.add("active");
+    document.getElementById("panelSingle").style.display = tab === "single" ? "" : "none";
+    document.getElementById("panelRange").style.display  = tab === "range"  ? "" : "none";
+    document.getElementById("hasilBox").style.display = "none";
+    document.getElementById("chartRangeCard").style.display = "none";
+  }
+
+  // ===================== HISTORIS =====================
+  async function loadHistoris(){
+    try {
+      const res = await fetch(`${API_BASE}/history`);
+      const data = await res.json();
+      const labels = data.map(d => d.periode);
+      const values = data.map(d => d.total_penjualan);
+      const colors = data.map(d => d.is_ramadan ? "#D4A017" : d.is_lebaran ? "#E8B84B" : "#2E8B57");
+
+      const ctx = document.getElementById("chartHistoris").getContext("2d");
+      chartHistoris = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Total Penjualan (unit)",
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 4,
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false },
+            tooltip: { callbacks: { afterLabel: (ctx) => {
+              const d = data[ctx.dataIndex];
+              if(d.is_ramadan) return "🌙 Ramadan";
+              if(d.is_lebaran) return "🎉 Lebaran";
+              return "";
+            }}}
+          },
+          scales: { y: { beginAtZero: false } }
+        }
+      });
+    } catch(e) {
+      console.warn("Gagal load historis:", e);
+    }
+  }
+
+  // ===================== PREDICT SINGLE =====================
+  async function predictSingle(){
+    clearErr();
+    const btn = document.getElementById("btnSingle");
+    btn.disabled = true; btn.textContent = "Memproses...";
+    try {
+      const res = await fetch(`${API_BASE}/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tahun: parseInt(document.getElementById("tahun").value),
+          bulan: parseInt(document.getElementById("bulan").value),
+          harga_rata_rata: parseFloat(document.getElementById("harga").value),
+          jumlah_produk: parseInt(document.getElementById("produk").value),
+        })
+      });
+      const data = await res.json();
+      if(!res.ok){ showErr(data.detail || "Error"); return; }
+
+      document.getElementById("hasilVal").textContent = data.prediksi_penjualan.toLocaleString("id-ID") + " unit";
+      document.getElementById("hasilPeriode").textContent = data.periode;
+      document.getElementById("hasilR2").textContent = `Akurasi Model R² = ${(data.model_r2*100).toFixed(1)}%`;
+      document.getElementById("hasilBox").style.display = "block";
+      document.getElementById("chartRangeCard").style.display = "none";
+
+      const catatanList = document.getElementById("catatanList");
+      catatanList.innerHTML = "";
+      if(data.catatan.length > 0){
+        data.catatan.forEach(c => {
+          const li = document.createElement("li");
+          li.textContent = c;
+          catatanList.appendChild(li);
+        });
+        document.getElementById("catatanCard").style.display = "";
+      } else {
+        document.getElementById("catatanCard").style.display = "none";
+      }
+      document.getElementById("hasilBox").scrollIntoView({behavior:"smooth"});
+    } catch(e){
+      showErr("Koneksi ke server gagal.");
+    } finally {
+      btn.disabled = false; btn.textContent = "Prediksi Penjualan";
+    }
+  }
+
+  // ===================== PREDICT RANGE =====================
+  async function predictRange(){
+    clearErr();
+    const btn = document.getElementById("btnRange");
+    btn.disabled = true; btn.textContent = "Memproses...";
+    try {
+      const res = await fetch(`${API_BASE}/predict-range`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tahun_mulai: parseInt(document.getElementById("tahunMulai").value),
+          bulan_mulai: parseInt(document.getElementById("bulanMulai").value),
+          jumlah_bulan: parseInt(document.getElementById("jmlBulan").value),
+          harga_rata_rata: parseFloat(document.getElementById("hargaRange").value),
+          jumlah_produk: parseInt(document.getElementById("produkRange").value),
+        })
+      });
+      const data = await res.json();
+      if(!res.ok){ showErr(data.detail || "Error"); return; }
+
+      const labels = data.prediksi.map(d => d.periode);
+      const values = data.prediksi.map(d => d.prediksi_penjualan);
+
+      if(chartRange) chartRange.destroy();
+      const ctx = document.getElementById("chartRange").getContext("2d");
+      chartRange = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Prediksi Penjualan (unit)",
+            data: values,
+            borderColor: "#1A6B3C",
+            backgroundColor: "rgba(26,107,60,0.08)",
+            borderWidth: 2.5,
+            pointBackgroundColor: "#1A6B3C",
+            pointRadius: 5,
+            tension: 0.3,
+            fill: true,
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: false } }
+        }
+      });
+
+      document.getElementById("chartRangeCard").style.display = "block";
+      document.getElementById("hasilBox").style.display = "none";
+      document.getElementById("chartRangeCard").scrollIntoView({behavior:"smooth"});
+    } catch(e){
+      showErr("Koneksi ke server gagal.");
+    } finally {
+      btn.disabled = false; btn.textContent = "Prediksi Beberapa Bulan";
+    }
+  }
+
+  function showErr(msg){ const b=document.getElementById("errBox"); b.textContent=msg; b.style.display=""; }
+  function clearErr(){ document.getElementById("errBox").style.display="none"; }
+
+  loadHistoris();
+</script>
+</body>
+</html>
